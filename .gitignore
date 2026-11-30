@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.git-dist/
+coverage/
+*.tgz
+*.log
+.env
+.env.*
+tsconfig.tsbuildinfo
+.DS_Store

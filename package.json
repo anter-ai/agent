@@ -1,0 +1,91 @@
+{
+  "name": "@anter-ai/agent",
+  "version": "0.1.0",
+  "description": "Standalone agent SDK: one agent, a preconfigured AI SDK model, tools, and skills. The same definition can be bound into @anter-ai/agent-runtime.",
+  "license": "MIT",
+  "author": "Anter AI",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/anter-ai/agent.git"
+  },
+  "engines": {
+    "node": ">=24",
+    "pnpm": ">=9"
+  },
+  "packageManager": "pnpm@9.15.4",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./loop": {
+      "types": "./dist/loop.d.ts",
+      "import": "./dist/loop.js",
+      "default": "./dist/loop.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "clean": "rimraf dist coverage tsconfig.tsbuildinfo",
+    "build": "tsc -p tsconfig.json",
+    "type-check": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.examples.json",
+    "test": "NODE_OPTIONS='--experimental-vm-modules --no-warnings' jest --config ./jest.config.cjs --silent",
+    "test:cov": "NODE_OPTIONS='--experimental-vm-modules --no-warnings' jest --config ./jest.config.cjs --coverage",
+    "check-format": "prettier --check .",
+    "format": "prettier --write .",
+    "check-lint": "eslint . --max-warnings 0",
+    "check": "pnpm check-format && pnpm check-lint && pnpm type-check && pnpm test:cov && pnpm build && node ./scripts/check-package.mjs",
+    "example:standalone": "node --experimental-strip-types --import ./scripts/register-ts.mjs examples/standalone.ts",
+    "example:tools": "node --experimental-strip-types --import ./scripts/register-ts.mjs examples/tools-and-skills.ts",
+    "prove:runtime": "node ./scripts/prove-runtime-boundary.mjs",
+    "prepare:git-dist": "node ./scripts/prepare-git-dist.mjs",
+    "deploy:git-dist": "node ./scripts/deploy-git-dist.mjs",
+    "example:streaming": "node --experimental-strip-types --import ./scripts/register-ts.mjs examples/streaming.ts",
+    "example:conversation": "node --experimental-strip-types --import ./scripts/register-ts.mjs examples/conversation.ts",
+    "example:manual-transfer": "node --experimental-strip-types --import ./scripts/register-ts.mjs examples/manual-transfer.ts",
+    "example:manual-delegation": "node --experimental-strip-types --import ./scripts/register-ts.mjs examples/manual-delegation.ts",
+    "example:hitl": "node --experimental-strip-types --import ./scripts/register-ts.mjs examples/hitl.ts"
+  },
+  "peerDependencies": {
+    "ai": "^7.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@jest/globals": "^30.5.2",
+    "@types/node": "^24.10.1",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "ai": "7.0.184",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-only-warn": "^1.2.1",
+    "jest": "^30.5.2",
+    "prettier": "3.10.1",
+    "rimraf": "^6.1.4",
+    "ts-jest": "^29.4.15",
+    "ts-jest-resolver": "^2.0.1",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-eslint": "^8.74.0"
+  },
+  "keywords": [
+    "agent",
+    "ai",
+    "ai-sdk",
+    "llm",
+    "typescript"
+  ],
+  "homepage": "https://github.com/anter-ai/agent#readme",
+  "bugs": {
+    "url": "https://github.com/anter-ai/agent/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
