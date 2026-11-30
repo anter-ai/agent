@@ -1,0 +1,1 @@
+{"version":3,"file":"linked-abort.d.ts","sourceRoot":"","sources":["../../src/agent/linked-abort.ts"],"names":[],"mappings":"AAAA,sFAAsF;AACtF,wBAAgB,SAAS,CAAC,MAAM,CAAC,EAAE,WAAW,GAAG;IAC/C,MAAM,EAAE,WAAW,CAAC;IACpB,KAAK,EAAE,CAAC,MAAM,CAAC,EAAE,OAAO,KAAK,IAAI,CAAC;IAClC,OAAO,EAAE,MAAM,IAAI,CAAC;CACrB,CAiBA"}
