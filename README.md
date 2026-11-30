@@ -19,6 +19,47 @@ pnpm add @anter-ai/agent ai
 
 Install one AI SDK provider package if you plan to call a hosted model. The [offline examples](#examples) use a deterministic model.
 
+## Quick start with Gemini
+
+This example uses a Gemini API key and `gemini-3.8-flash`. It sends a request to Google's API and may use your project's quota or incur charges. The SDK uses Node.js 24 or newer.
+
+After the first npm release, install the SDK, its AI SDK peer, and the Google provider in your project:
+
+```bash
+pnpm add @anter-ai/agent ai @ai-sdk/google
+```
+
+Create `.env.local` in your project directory and add your key:
+
+```dotenv
+GEMINI_API_KEY=your_gemini_api_key
+```
+
+Keep `.env.local` out of version control. Save this as `quickstart.mjs`:
+
+```js
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { createAgent } from "@anter-ai/agent";
+
+const google = createGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY });
+const agent = createAgent({
+  id: "assistant",
+  model: google("gemini-3.8-flash"),
+  instructions: "Answer clearly and concisely.",
+});
+
+const result = await agent.run({ prompt: "Explain what a mutex does in one sentence." });
+console.log(result.text);
+```
+
+Run it from the same directory:
+
+```bash
+node --env-file=.env.local quickstart.mjs
+```
+
+The application passes `GEMINI_API_KEY` to the Google provider explicitly. For a deterministic example without an API key, see [Examples](#examples).
+
 ## Usage
 
 The following example uses a model supplied by the application. See the runnable [standalone example](https://github.com/anter-ai/agent/blob/main/examples/standalone.ts) for a complete model fixture.
@@ -121,6 +162,20 @@ The manual transfer example has the application run triage and pass its summary 
 The [HITL example](https://github.com/anter-ai/agent/blob/main/examples/hitl.ts) demonstrates the standalone approval callback described above.
 
 These examples use application-owned coordination. Runtime graph routing, handoff events, approval policy, and durable execution belong to `@anter-ai/agent-runtime`, which is planned for public release and open source.
+
+## FAQ
+
+### Why use Anter Agent with AI SDK?
+
+AI SDK provides the model integration and tool-calling primitives. Anter Agent builds on them to give you a reusable agent with instructions, a configured model, tools, skills, and a step limit in one definition. It adds on-demand skill loading, tool-input validation, permission metadata, and a consistent `run` and `stream` interface. You can use the agent directly in your application.
+
+### Can I use the same agent in a multi-agent workflow?
+
+Yes. Your application can coordinate agents with the standalone SDK today, as shown in the [manual transfer and delegation examples](#examples). Each agent also exposes bindings intended for `@anter-ai/agent-runtime`, which uses the shared execution loop and adds graph routing, approvals, and durability. The runtime is planned for public release and open source.
+
+### Can an agent ask a person for approval?
+
+Yes. A standalone application can request approval inside an allowed tool callback, as shown in the [HITL example](https://github.com/anter-ai/agent/blob/main/examples/hitl.ts). The application handles the prompt, decision, cancellation, and persistence. A tool configured with `permission: "ask"` is blocked by the standalone SDK because it has no built-in approval gateway. See [approvals in a standalone application](#approvals-in-a-standalone-application).
 
 ## Contributing
 
