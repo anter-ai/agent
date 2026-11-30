@@ -1,34 +1,42 @@
-# `@anter/agent`
+# `@anter-ai/agent`
+
+**Runtime availability.** `@anter-ai/agent-runtime` is not publicly published or open source yet. We plan to publish and open source it.
 
 One agent. You supply a preconfigured [AI SDK](https://ai-sdk.dev) model, tools, and skills. The package runs that agent in your process. It does not install a provider, and it does not talk to the Anter platform.
 
-`@anter/agent-runtime` is the graph: handoffs, delegation, approvals, checkpoints, and durable streams. This package is the agent those nodes can reuse.
+`@anter-ai/agent-runtime` is the graph: handoffs, delegation, approvals, checkpoints, and durable streams. This package is the agent those nodes can reuse. See the [architecture guide](https://github.com/anter-ai/agent/blob/main/docs/ARCHITECTURE.md) for the design and how it compares with other SDKs.
 
-## Install
+[![CI](https://github.com/anter-ai/agent/actions/workflows/ci.yml/badge.svg)](https://github.com/anter-ai/agent/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Node 24 or newer. `ai` is a peer dependency. Install the provider you actually call.
+## Installation
+
+Use Node.js 24 or newer. Install the package with AI SDK, its peer dependency, after the first npm release.
 
 ```bash
-pnpm add @anter/agent ai @ai-sdk/xai
+pnpm add @anter-ai/agent ai
 ```
 
-This repository is not published to npm yet. Until it is, install from a packed tarball or a git snapshot of this directory.
+Install one AI SDK provider package if you plan to call a hosted model. The [offline examples](#examples) use a deterministic model.
 
-## Define and run
+## Usage
+
+The following example uses a model supplied by the application. See the runnable [standalone example](https://github.com/anter-ai/agent/blob/main/examples/standalone.ts) for a complete model fixture.
 
 ```ts
-import { xai } from "@ai-sdk/xai";
-import { createAgent, defineSkill, defineTool } from "@anter/agent";
+import { createAgent, defineSkill, defineTool } from "@anter-ai/agent";
+
+const snippets = { "src/median.ts": "export const median = (a, b) => (a + b) / 2;" };
 
 const readFile = defineTool({
-  description: "Read a file in this project",
+  description: "Read one of the supplied code snippets",
   inputSchema: {
     type: "object",
-    properties: { path: { type: "string" } },
+    properties: { path: { type: "string", enum: ["src/median.ts"] } },
     required: ["path"],
     additionalProperties: false,
   },
-  execute: async ({ path }, { signal }) => readProjectFile(path, signal),
+  execute: async ({ path }) => snippets[path as keyof typeof snippets],
 });
 
 const codeReview = defineSkill({
@@ -40,7 +48,7 @@ const codeReview = defineSkill({
 
 const reviewer = createAgent({
   id: "reviewer",
-  model: xai.responses("grok-4.7"),
+  model, // A configured AI SDK LanguageModel supplied by your application.
   instructions: "Review code and explain correctness issues.",
   tools: { readFile },
   skills: [codeReview],
@@ -52,7 +60,7 @@ const { text, finishReason, usage } = await reviewer.run({ prompt: "Review src/m
 
 `run` accepts `prompt`, prior `{ role, content }` messages, and an `AbortSignal`. It keeps no conversation between calls. `finishReason` is `stop`, `length`, `tool-calls`, `step-limit`, `content-filter`, `error`, or `other`. `step-limit` means the step budget cut the turn off. `usage` is omitted when the provider reports none.
 
-`stream` yields `text-delta`, `tool-call`, `tool-result`, `error`, and a final `finish` event. `result` resolves before that finish event is yielded, so a consumer that stops on finish still receives the completed run. Stopping before finish, or cancelling the signal, rejects `result` with an `AbortError`. Tool-call inputs in those events are redacted (`apiKey`, `token`, `password`, and the same family of names).
+`stream` yields `text-delta`, `tool-call`, `tool-result`, `error`, and a final `finish` event. `result` resolves before that finish event is yielded, so a consumer that stops on finish still receives the completed run. Stopping before finish rejects `result` with an `AbortError`. An already-aborted signal rejects with the caller’s abort reason. Tool-call inputs in those events are redacted (`apiKey`, `token`, `password`, and the same family of names).
 
 Pass the model object your provider package returns. A model id string is rejected. The object stays in memory and is not written into the definition.
 
@@ -60,16 +68,24 @@ Pass the model object your provider package returns. A model id string is reject
 
 Tool arguments are checked against a JSON Schema subset before your function runs. The supported keywords are `type`, `properties`, `required`, `additionalProperties`, `items`, `enum`, `const`, `description`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `minLength`, `maxLength`, `pattern`, `minItems`, and `maxItems`. `defineTool` rejects any other keyword. Numeric, length, pattern, and item constraints are enforced, so a value that fails `minimum` never reaches your function. Malformed input, a thrown tool, and a denied tool become a tool error for that call. Three consecutive tool failures stop the turn.
 
-A tool with `permission: "ask"` or `{ mode: "ask" }` fails closed here. Standalone execution has no approval mechanism. `{ mode: "deny" }` never calls your function. Omitted permission means binding the tool authorizes it, subject to whatever your function enforces.
+### Approvals in a standalone application
+
+A tool with `permission: "ask"` or `{ mode: "ask" }` is blocked before its callback runs. The SDK returns an error as a tool result to the model explaining that standalone execution has no approval mechanism. The model can answer or request another tool call. After three consecutive failed tool calls, the run halts with `ToolFailureHaltError`. A successful tool call resets that count.
+
+To ask a person for approval within a standalone run, put the approval request inside a tool callback and use `permission: "allow"`, or omit the permission. The callback must wait for the decision and perform the action only after approval. It can return a denial result for the model to use. The application owns the prompt, the decision, cancellation, and any persistence. An in-memory wait ends when the process stops.
+
+Run `pnpm example:hitl` to try a terminal prompt with a simulated send. Enter `yes` to approve or `no` to deny. The example forwards the abort signal to the prompt and checks it before the action. Its model is scripted, so its final response is predetermined.
+
+A tool with `permission: "deny"` or `{ mode: "deny" }` is also blocked before its callback runs.
 
 `load_skill`, `transfer_to_*`, and `delegate_to_*` are reserved tool names. Skills attach to one agent. The model sees descriptions only. `load_skill` returns instructions for an id on that agent and rejects every other id. Instructions are capped at 32,000 characters. Skill text does not add tools or change permissions. A skill that lists `requiresTools` must name tools on the same agent. Duplicate skill ids are rejected.
 
 ## Runtime graphs
 
-`agent.bindings` carries the id, instructions, model name, model object, step budget, tools, and skills. A binding's `execute` validates arguments and calls your function. It does not apply the standalone approval gate. `@anter/agent-runtime`'s `defineGraph` turns those bindings into the directory, tool resolver, provider resolver, and model client that `createAgentRuntime` already runs.
+`agent.bindings` carries the id, instructions, model name, model object, step budget, tools, and skills. A binding's `execute` validates arguments and calls your function. It does not apply the standalone approval gate. `@anter-ai/agent-runtime`'s `defineGraph` turns those bindings into the directory, tool resolver, provider resolver, and model client that `createAgentRuntime` already runs.
 
 ```ts
-import { createAgentRuntime, defineGraph } from "@anter/agent-runtime";
+import { createAgentRuntime, defineGraph } from "@anter-ai/agent-runtime";
 
 const graph = defineGraph({
   name: "Review",
@@ -84,9 +100,7 @@ const runtime = createAgentRuntime({
 });
 ```
 
-A handoff transfers control. A delegation returns its result to the caller, which continues with its own tools and skills. Two nodes may both expose `readFile` with different functions. The runtime permission check and approval gateway stay in front of each binding. `graph.llmClient` runs the preconfigured model through the bundled adapter, which calls `@anter/agent/loop`. That is the same loop this package exports.
-
-`@anter/agent-runtime` may import this package only from `src/model/agent-loop.ts`. Every other `@anter/*` import stays forbidden. The runtime dependency is a local `file:` link until this package has a commit to pin. This directory is its own repository. When it is pushed to `https://github.com/anter-ai/agent`, these files are the repository root.
+A handoff transfers control. A delegation returns its result to the caller, which continues with its own tools and skills. Two nodes may both expose `readFile` with different functions. The runtime permission check and approval gateway stay in front of each binding. `graph.llmClient` runs the preconfigured model through the bundled adapter, which calls `@anter-ai/agent/loop`. That is the same loop this package exports.
 
 ## Examples
 
@@ -95,19 +109,23 @@ The in-repo examples import the TypeScript source and use a deterministic mock m
 ```bash
 pnpm example:standalone
 pnpm example:tools
+pnpm example:streaming
+pnpm example:conversation
+pnpm example:manual-transfer
+pnpm example:manual-delegation
+pnpm example:hitl
 ```
 
-## Development
+The manual transfer example has the application run triage and pass its summary to a reviewer. The manual delegation example gives the reviewer a tool that calls a researcher and returns its answer. Both use scripted models to keep the examples offline, so their responses are predetermined.
 
-```bash
-pnpm install
-pnpm check
-```
+The [HITL example](https://github.com/anter-ai/agent/blob/main/examples/hitl.ts) demonstrates the standalone approval callback described above.
 
-`pnpm check` formats, lints, typechecks, runs coverage at 100% statements, branches, functions, and lines, builds, packs, and runs the pack from a consumer directory outside this repository.
+These examples use application-owned coordination. Runtime graph routing, handoff events, approval policy, and durable execution belong to `@anter-ai/agent-runtime`, which is planned for public release and open source.
 
-The graph proof packs this package and runs it against a built `@anter/agent-runtime`:
+## Contributing
 
-```bash
-node ./scripts/prove-runtime-boundary.mjs /path/to/agent-runtime/dist
-```
+Read [CONTRIBUTING.md](https://github.com/anter-ai/agent/blob/main/CONTRIBUTING.md) for setup and tests and [SECURITY.md](https://github.com/anter-ai/agent/blob/main/SECURITY.md) for private vulnerability reporting. See the [changelog](https://github.com/anter-ai/agent/blob/main/docs/CHANGELOG.md) for release notes.
+
+## License
+
+[MIT](LICENSE) © Anter AI.

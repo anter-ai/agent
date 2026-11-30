@@ -1,7 +1,18 @@
 {
-  "name": "@anter/agent",
+  "name": "@anter-ai/agent",
   "version": "0.1.0",
-  "description": "Standalone agent SDK: one agent, a preconfigured AI SDK model, tools, and skills. The same definition can be bound into @anter/agent-runtime.",
+  "description": "Standalone agent SDK: one agent, a preconfigured AI SDK model, tools, and skills. The same definition can be bound into @anter-ai/agent-runtime.",
+  "keywords": [
+    "agent",
+    "ai",
+    "ai-sdk",
+    "llm",
+    "typescript"
+  ],
+  "homepage": "https://github.com/anter-ai/agent#readme",
+  "bugs": {
+    "url": "https://github.com/anter-ai/agent/issues"
+  },
   "license": "MIT",
   "author": "Anter AI",
   "repository": {

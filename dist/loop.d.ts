@@ -1,5 +1,5 @@
 /** npm subpath of the shared execution loop. */
-export declare const LOOP_ENTRY = "@anter/agent/loop";
+export declare const LOOP_ENTRY = "@anter-ai/agent/loop";
 export { ToolFailureHaltError, buildLoopTools, omitsTemperature, pickLastNonEmptyStepText, runAgentLoop, streamAgentLoop, } from "./execution/agent-loop.js";
 export { DEFAULT_MAX_STEPS, DEFAULT_TEMPERATURE } from "./execution/execution.types.js";
 export { normalizeFinishReason, normalizeUsage, readFinishReason, tokenCount, } from "./execution/normalize.js";
